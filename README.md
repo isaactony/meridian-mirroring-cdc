@@ -133,7 +133,7 @@ And the gold tables in `lh_gold`.
 * **The Delta log is the retention limit.** Mirrored tables keep 7 days of log (`delta.logRetentionDuration = 168 hours`). A gold job that does not run for a week falls back to treating every row as updated, which keeps the dimensions right but misses deletes in that gap.
 * **Types matter.** `rowversion` and `datetime2(7)` columns are left out of the mirror, and tables without a primary key are not mirrored at all, so the schema uses `datetime2(3)` and keys everywhere.
 * **Shortcuts need more than a notebook token.** Creating OneLake shortcuts through the REST API from a notebook returns `403 InsufficientScopes`, so `deploy()` treats them as optional and gold reads the mirror's OneLake paths directly.
-* **Diffing every version has a cost.** Each version step reads the table twice. That is fine at this size (the incremental runs took 2.5 to 6 minutes as Fabric jobs, most of it Spark start-up and per-step overhead), but a busy table should be diffed only at its two ends, which `MAX_VERSION_STEPS` controls.
+* **Diffing every version has a cost.** Each version step reads the table twice. That is fine at this size (the incremental runs took 3 to 6 minutes as Fabric jobs, most of it Spark start-up and per-step overhead), but a busy table should be diffed only at its two ends, which `MAX_VERSION_STEPS` controls.
 * **Collation differs from the Warehouse.** The SQL database is `SQL_Latin1_General_CP1_CI_AS` (case-insensitive), unlike a Fabric Warehouse.
 
 ## CI

@@ -10,7 +10,8 @@ What deploy() does, and why each step is safe to run again:
      and the lakehouse lh_gold
   3. runs source/sql/*.sql in order (every statement is create-if-missing or CREATE OR ALTER)
   4. seeds the database from source/seed.py, only when sales.orders is empty
-  5. adds OneLake shortcuts in lh_gold to each mirrored table, so the mirror shows up next to gold
+  5. adds OneLake shortcuts in lh_gold to each mirrored table, when the identity is allowed to
+     (a notebook token is not, so gold reads the mirror's OneLake paths directly)
   6. creates the notebook nb_cdc_to_gold, which runs gold/cdc_gold.py once per call
 
 Helpers for the demo: measure_latency(), simulate(), run_gold() and wait_for_mirror().
@@ -293,7 +294,10 @@ def deploy(ref="main", seed=True):
 
     waited, missing = wait_for_mirror(ws, db)
     print(f"mirror: all tables in OneLake after {waited}s" if not missing else f"mirror: still missing {missing}")
-    ensure_shortcuts(client, ws, lh, db)
+    try:
+        ensure_shortcuts(client, ws, lh, db)
+    except Exception as e:  # the notebook's token has no shortcut scope; gold reads the mirror paths directly
+        print("shortcuts: skipped,", str(e).split("\n")[0][:120])
     nb = ensure_notebook(client, ws, db, lh, ref)
     print("notebook", nb)
     return {"workspace": ws, "sql_database": db, "lakehouse": lh, "notebook": nb,

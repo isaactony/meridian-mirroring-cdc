@@ -1,5 +1,6 @@
 """The gold layer's change capture and SCD2 logic, run on a local Spark session."""
 from datetime import datetime
+from decimal import Decimal as D
 
 import pytest
 
@@ -127,8 +128,8 @@ def test_fact_uses_the_customer_version_of_the_order_time(spark):
     dc, dp, stores = _dims(spark)
     orders = spark.createDataFrame([(100, 1, 1, "Online", "Delivered", T1, T1), (101, 1, 1, "Online", "Placed", T3, T3),
                                     (102, 1, 1, "Online", "Cart", T3, T3), (103, 1, 1, "Store", "Cancelled", T3, T3)], ORDERS)
-    lines = spark.createDataFrame([(100, 1, 10, 2, 20, 0.1), (101, 1, 10, 1, 20, 0), (102, 1, 10, 1, 20, 0),
-                                   (103, 1, 10, 1, 20, 0)], LINES)
+    lines = spark.createDataFrame([(100, 1, 10, 2, D("20"), D("0.1")), (101, 1, 10, 1, D("20"), D("0")),
+                                   (102, 1, 10, 1, D("20"), D("0")), (103, 1, 10, 1, D("20"), D("0"))], LINES)
     fact = build_fact_lines(orders, lines, dc, dp, stores)
     city_of = {r["customer_sk"]: r["city"] for r in dc.collect()}
     got = {r["order_id"]: (city_of[r["customer_sk"]], float(r["net_sales"]), r["is_booked"]) for r in fact.collect()}

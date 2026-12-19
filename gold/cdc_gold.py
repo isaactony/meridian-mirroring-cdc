@@ -192,16 +192,18 @@ def status_changes(history, order_changes: DataFrame) -> DataFrame:
     row's updated_at, which the database's own trigger keeps, not the time the mirror got it.
     """
     events = (order_changes.where(F.col("_change_type") != "D")
-              .select("order_id", "status", F.col("updated_at").alias("changed_at")))
+              .select("order_id", "status", F.col("updated_at").alias("changed_at"))
+              .dropDuplicates(["order_id", "status", "changed_at"])
+              .withColumn("_known", F.lit(False)))
     if history is not None:
+        # a change seen again (a full reload, or two diffs that overlap) is not a new change
+        events = events.join(history.select("order_id", "status", "changed_at"),
+                             ["order_id", "status", "changed_at"], "left_anti")
         last = (history.withColumn("_rn", F.row_number().over(Window.partitionBy("order_id").orderBy(F.col("changed_at").desc())))
                 .where("_rn = 1").select("order_id", "status", "changed_at").withColumn("_known", F.lit(True)))
-        events = events.withColumn("_known", F.lit(False)).unionByName(last)
-    else:
-        events = events.withColumn("_known", F.lit(False))
-    w = Window.partitionBy("order_id").orderBy("changed_at", "_known")
-    return (events.dropDuplicates(["order_id", "status", "changed_at"])
-            .withColumn("_prev", F.lag("status").over(w))
+        events = events.unionByName(last)
+    w = Window.partitionBy("order_id").orderBy("changed_at", F.col("_known").desc())
+    return (events.withColumn("_prev", F.lag("status").over(w))
             .where(~F.col("_known") & (F.col("_prev").isNull() | (F.col("_prev") != F.col("status"))))
             .select("order_id", "status", "changed_at"))
 

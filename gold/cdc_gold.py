@@ -347,7 +347,8 @@ def run_once(spark, ws, db, lh):
     if changes_of("orders") is not None:
         hist_path = gold_path(ws, lh, "order_status_history")
         old_hist = None if first_run else spark.read.format("delta").load(hist_path)
-        new_hist = status_changes(old_hist, changes_of("orders"))
+        # checkpoint first: counted after the append, the anti-join would see its own rows
+        new_hist = status_changes(old_hist, changes_of("orders")).localCheckpoint()
         new_hist.write.format("delta").mode("overwrite" if first_run else "append").save(hist_path)
         summary["status_changes"] = new_hist.count()
 

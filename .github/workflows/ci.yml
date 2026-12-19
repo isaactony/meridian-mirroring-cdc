@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install
+        run: pip install pyspark==3.5.3 pytest ruff requests
+      - name: Lint
+        run: ruff check --select E,F,W --line-length 140 source gold deploy tests
+      - name: Every SQL script splits into GO batches
+        run: python -c "import sys; sys.path.insert(0, 'deploy'); from deploy import split_batches; import glob; [print(f, len(split_batches(open(f).read()))) for f in sorted(glob.glob('source/sql/*.sql'))]"
+      - name: Tests
+        run: pytest -q tests

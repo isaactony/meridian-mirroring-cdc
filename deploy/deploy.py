@@ -66,7 +66,7 @@ def split_batches(sql_text):
         else:
             current.append(line)
     batches.append("\n".join(current))
-    return [b for b in batches if any(l.strip() and not l.strip().startswith("--") for l in b.splitlines())]
+    return [b for b in batches if any(ln.strip() and not ln.strip().startswith("--") for ln in b.splitlines())]
 
 
 # ---------------------------------------------------------------- Fabric items
@@ -131,8 +131,9 @@ def notebook_definition(ws, db, lh, ref):
     run = (f'WS, DB, LH = "{ws}", "{db}", "{lh}"\n'
            "summary = run_once(spark, WS, DB, LH)\n"
            "print(json.dumps(summary, indent=2, default=str))")
-    cell = lambda src: {"cell_type": "code", "metadata": {}, "outputs": [], "execution_count": None,
-                        "source": src.splitlines(keepends=True)}
+    def cell(src):
+        return {"cell_type": "code", "metadata": {}, "outputs": [], "execution_count": None,
+                "source": src.splitlines(keepends=True)}
     nb = {"nbformat": 4, "nbformat_minor": 5, "cells": [
         {"cell_type": "markdown", "metadata": {}, "source": [
             "# Mirror to gold, incrementally\n",
